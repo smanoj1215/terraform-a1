@@ -1,0 +1,9 @@
+security_keys
+.terraform/
+# Terraform
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+crash.log
+crash.*.log
