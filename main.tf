@@ -83,6 +83,91 @@ resource "aws_route_table_association" "private" {
 }
 
 # -------------------------
-# EC2 Instance Configuration
+#   SECURITY GROUP CONFIGURATION
 # -------------------------
+
+resource "aws_security_group" "web_sg" {
+  name        = "web-server-sg"
+  description = "Allow SSH and HTTP traffic"
+  vpc_id      = aws_vpc.main.id
+
+  ingress {
+    description = "SSH from my IP"
+    from_port   = 22
+    to_port     = 22
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  ingress {
+    description = "HTTP from internet"
+    from_port   = 80
+    to_port     = 80
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  egress {
+    description = "Allow outbound traffic"
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  tags = {
+    Name = "web-server-sg"
+  }
+}
+
+
+
+resource "aws_instance" "web_server" {
+  ami           = "ami-0960c2f9139091f16"
+  instance_type = "t3.micro"
+
+  subnet_id                   = aws_subnet.public_subnet.id
+  vpc_security_group_ids      = [aws_security_group.web_sg.id]
+  associate_public_ip_address = true
+
+
+  # Execute User Data
+  user_data                   = file("${path.module}/user_data.sh")
+  user_data_replace_on_change = true
+
+  # Enable IMDSv2
+  metadata_options {
+    http_tokens = "required"
+  }
+
+  # Encrypted root volume
+  root_block_device {
+    volume_size           = 8
+    volume_type           = "gp3"
+    encrypted             = true
+    delete_on_termination = true
+  }
+
+  tags = {
+    Name        = "terraform-web-server"
+    Environment = "dev"
+    ManagedBy   = "Terraform"
+  }
+}
+
+resource "aws_eip" "web_eip" {
+  domain = "vpc"
+
+  tags = {
+    Name        = "web-server-eip"
+    Environment = "dev"
+    ManagedBy   = "Terraform"
+  }
+}
+
+# Associate Elastic IP with EC2
+resource "aws_eip_association" "web_eip_assoc" {
+  instance_id   = aws_instance.web_server.id
+  allocation_id = aws_eip.web_eip.id
+}
 
